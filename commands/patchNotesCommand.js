@@ -167,6 +167,11 @@ module.exports = {
         return message.reply('❌ Failed to format patch notes. Check logs for details.');
       }
 
+      if (formatted.remappedCategories && formatted.remappedCategories.length > 0) {
+        const moved = formatted.remappedCategories.map(r => `${r.from} → ${r.to}`).join(', ');
+        await message.channel.send(`⚠️ AI used off-list categories, moved them: ${moved}. Re-sort those notes in the editor if needed.`);
+      }
+
       const categories = formatted.categories || parseFormattedToCategories(formatted);
       
       // Create a mapping from raw note indices to formatted notes for better image matching

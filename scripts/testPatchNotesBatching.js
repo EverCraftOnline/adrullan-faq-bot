@@ -18,7 +18,8 @@ const {
 const {
   shouldUseBatching,
   chunkArray,
-  getConfig
+  getConfig,
+  enforceStandardCategories
 } = require('../lib/patchNotesAiFormatter');
 
 let passed = 0;
@@ -111,6 +112,48 @@ const dupBatch = `**Content**
 const deduped = mergeBatchDiscordOutputs([dupBatch], { dedupe: true });
 assert(deduped.categories.Content.length === 2, 'removes exact duplicate notes');
 assert(deduped.removedCount === 1, 'reports one duplicate removed');
+
+console.log('\nOff-list categories:');
+const offList = `**Content**
+- Note A
+
+**VFX**
+- Gave the Wisp Model a Bit More Character
+
+**Gathering**
+- Added Jute Spawns
+
+**UI/Chat**
+- Chat Window Resizes
+
+**bug fixes**
+- Fixed Login Issue
+
+**Systems**
+- Existing System Note`;
+const normalized = mergeBatchDiscordOutputs([offList], { dedupe: false });
+const normalizedKeys = Object.keys(normalized.categories);
+assert(
+  normalizedKeys.every((k) => ['Content', 'Class', 'Systems', 'Interface', 'Crafting', 'Guilds', 'Bug Fixes'].includes(k)),
+  'only standard categories remain'
+);
+assert(normalized.categories.Systems.length === 3, 'VFX and Gathering notes fold into Systems');
+assert(normalized.categories.Interface.length === 1, 'UI/Chat alias maps to Interface');
+assert(normalized.categories['Bug Fixes'].length === 1, 'heading case is normalized');
+assert(
+  normalized.remappedCategories.map((r) => r.from).join(',') === 'VFX,Gathering',
+  'reports VFX and Gathering as remapped, not aliases'
+);
+assert(!normalized.discord.includes('**VFX**'), 'rebuilt discord has no VFX header');
+
+const aiHtml = "<div class='patch-header2'>Content</div>";
+const cleanResult = enforceStandardCategories({ version: 'test', discord: '**Content**\n- Note A', html: aiHtml }, 'test');
+assert(cleanResult.html === aiHtml && cleanResult.remappedCategories.length === 0, 'keeps AI html when nothing moves');
+const singlePass = enforceStandardCategories({ version: 'test', discord: offList, html: '<div>VFX</div>' }, 'test');
+assert(!singlePass.html.includes('VFX') && singlePass.categories.Systems.length === 3, 'single-pass result is rebuilt without off-list headings');
+const batched = mergeBatchDiscordOutputs([offList]);
+const batchResult = enforceStandardCategories({ ...batched, version: 'test' }, 'test');
+assert(batchResult.remappedCategories.length === 2, 'batched result keeps the remaps found during merge');
 
 console.log('\n0.10.69 draft regression (merge/html only):');
 const draftPath = path.join(__dirname, '..', 'data', 'patch-notes-drafts', 'draft-0.10.69.json');
