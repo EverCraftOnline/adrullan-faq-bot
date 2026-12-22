@@ -134,7 +134,7 @@ const offList = `**Content**
 const normalized = mergeBatchDiscordOutputs([offList], { dedupe: false });
 const normalizedKeys = Object.keys(normalized.categories);
 assert(
-  normalizedKeys.every((k) => ['Content', 'Class', 'Systems', 'Interface', 'Crafting', 'Guilds', 'Bug Fixes'].includes(k)),
+  normalizedKeys.every((k) => ['Content', 'Class', 'Systems', 'Performance', 'Interface', 'Crafting', 'Guilds', 'Bug Fixes'].includes(k)),
   'only standard categories remain'
 );
 assert(normalized.categories.Systems.length === 3, 'VFX and Gathering notes fold into Systems');

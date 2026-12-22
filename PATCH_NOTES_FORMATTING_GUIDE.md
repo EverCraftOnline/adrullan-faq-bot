@@ -54,7 +54,7 @@ This guide teaches how to convert raw Discord chat patch notes into the cleaned,
 - ❌ "Finally fixed this stupid bug that's been annoying everyone" (too negative)
 
 ### 5. **Consistent Headings**
-Use ONLY these seven category headings, spelled exactly as shown, always in this order if present:
+Use ONLY these eight category headings, spelled exactly as shown, always in this order if present:
 
 1. **Content** - New content, zones, NPCs, items, quests
 2. **Class** - Class-specific changes (use format: "ClassName: Change")
@@ -62,10 +62,11 @@ Use ONLY these seven category headings, spelled exactly as shown, always in this
    - **Each change gets its own line** - even if multiple changes are for the same class
    - Keep changes for the same class grouped together (adjacent) in alphabetical order
 3. **Systems** - Game systems, mechanics, combat, audio, VFX and models
-4. **Interface** - User interface, chat, windows
-5. **Crafting** - Crafting, gathering and salvaging
-6. **Guilds** - Guild system changes
-7. **Bug Fixes** - Bug fixes
+4. **Performance** - Framerate, hitching and rendering-cost improvements, including bug fixes whose point is speed
+5. **Interface** - User interface, chat, windows
+6. **Crafting** - Crafting, gathering and salvaging
+7. **Guilds** - Guild system changes
+8. **Bug Fixes** - Bug fixes
 
 Never invent another heading (no "VFX", "Gathering", "Quests", "Tools", "Items", "Chat" and so on).
 A note that fits none of them goes in **Systems**. The bot moves any other heading into Systems

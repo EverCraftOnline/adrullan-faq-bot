@@ -87,7 +87,7 @@ node scripts/testPatchNotesBatching.js
 The module uses AI (Claude) to format according to the Patch Notes Formatting Guide:
 - Headline Case for all text
 - Brief, concise notes
-- Proper categorization (Content, Class, Systems, Interface, Crafting, Guilds, Bug Fixes), and only those.
+- Proper categorization (Content, Class, Systems, Performance, Interface, Crafting, Guilds, Bug Fixes), and only those.
   Spelling variants (UI/Chat, Bugs, Classes) map to their standard heading; any other heading the AI
   invents (VFX, Gathering, Quests...) is folded into Systems, and the bot says so in Discord.
 - Alphabetical ordering for Class section
