@@ -105,6 +105,8 @@ async function main() {
       await checkPublic(i.cdnUrl, i.cdnUrl.endsWith('.jpg') ? 'image/jpeg' : 'image/png', Infinity);
       await checkPublic(`${base}.webp`, 'image/webp', 1920);
       await checkPublic(`${base}-640.webp`, 'image/webp', 640);
+      await checkPublic(`${base}-1920.jpg`, 'image/jpeg', 1920);
+      await checkPublic(`${base}-640.jpg`, 'image/jpeg', 640);
     }
     check((await spaceUploader.highestPatchNumber(VERSION)) === 3, 'highest number on the Space is 03');
   }

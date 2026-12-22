@@ -99,7 +99,7 @@ The AI reads the formatting guide (`PATCH_NOTES_FORMATTING_GUIDE.md` in this rep
 
 `!patchnotes -withimages` downloads each screenshot to `data/patch-notes-images/<version>/`, then, once
 the notes are formatted, uploads it to the Space `adrullanonline` under
-`web-assets/images/patch-notes/<version>/` as the three files aoa-web's
+`web-assets/images/patch-notes/<version>/` as the five files aoa-web's
 [docs/patch-notes.md](https://github.com/EverCraftOnline/aoa-web/blob/main/docs/patch-notes.md)
 ("Screenshots") defines:
 
@@ -108,8 +108,10 @@ the notes are formatted, uploads it to the Space `adrullanonline` under
 | `<nn>.png` or `<nn>.jpg` | The original, unchanged (a GIF or WebP becomes PNG). The feed's `<img src>` points here. |
 | `<nn>.webp` | 1920 wide at most, quality 82, for the website |
 | `<nn>-640.webp` | 640 wide at most, quality 80, for the website |
+| `<nn>-1920.jpg` | 1920 wide at most, quality 82, for the game client's enlarged view |
+| `<nn>-640.jpg` | 640 wide at most, quality 80, for the game client and the launcher (Unity can't decode WebP) |
 
-`nn` is two digits, in the order the notes show the screenshots. All three are public-read with
+`nn` is two digits, in the order the notes show the screenshots. Smaller originals are never enlarged. All five are public-read with
 `Cache-Control: public, max-age=31536000`, so a URL never gets a different picture: re-running
 `!patchnotes` keeps the number of every screenshot already uploaded for that version (matched by its
 Discord attachment) and gives new ones the next free number. The draft stores each image's URL as
