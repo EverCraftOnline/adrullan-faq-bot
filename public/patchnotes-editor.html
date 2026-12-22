@@ -380,14 +380,6 @@
                     </label>
                     
                     <label style="display: flex; align-items: center; gap: 10px; padding: 10px; cursor: pointer;">
-                        <input type="checkbox" id="publishToWeb" checked style="width: 20px; height: 20px;">
-                        <div>
-                            <strong>🌐 Push to Web</strong>
-                            <div style="font-size: 0.9em; color: #666;">Publish to Wix CMS</div>
-                        </div>
-                    </label>
-
-                    <label style="display: flex; align-items: center; gap: 10px; padding: 10px; cursor: pointer;">
                         <input type="checkbox" id="publishToFeed" style="width: 20px; height: 20px;">
                         <div>
                             <strong>🗂️ Sync Patch-Notes Feed</strong>
@@ -571,7 +563,7 @@
             let imagePreviews = '';
             if (hasImages) {
                 imagePreviews = noteImages.map((img, imgIdx) => {
-                    const imageUrl = img.wixUrl || img.originalUrl;
+                    const imageUrl = img.cdnUrl || img.originalUrl;
                     return `<span class="note-image-preview" draggable="true" data-image-index="${imgIdx}" data-original-url="${escapeHtml(img.originalUrl)}" title="Click to remove, drag to move">
                         <img src="${escapeHtml(imageUrl)}" alt="Preview" />
                     </span>`;
@@ -1100,10 +1092,9 @@
         
         async function publishWithOptions() {
             const toDiscord = document.getElementById('publishToDiscord').checked;
-            const toWeb = document.getElementById('publishToWeb').checked;
             const toFeed = document.getElementById('publishToFeed').checked;
             
-            if (!toDiscord && !toWeb && !toFeed) {
+            if (!toDiscord && !toFeed) {
                 alert('Please select at least one publish destination.');
                 return;
             }
@@ -1112,7 +1103,6 @@
             
             const results = {
                 discord: null,
-                web: null,
                 feed: null
             };
             
@@ -1136,25 +1126,6 @@
                     }
                 }
                 
-                // Publish to Web (Wix CMS)
-                if (toWeb) {
-                    try {
-                        const response = await fetch(`/api/patch-notes/drafts/${currentVersion}/publish-web`, {
-                            method: 'POST'
-                        });
-                        
-                        if (response.ok) {
-                            const result = await response.json();
-                            results.web = `✅ Published to Wix CMS (${result.action})`;
-                        } else {
-                            const error = await response.json();
-                            results.web = `❌ Web: ${error.error || 'Failed'}`;
-                        }
-                    } catch (error) {
-                        results.web = `❌ Web: ${error.message}`;
-                    }
-                }
-
                 // Sync the feed JSON in the aoa-web checkout
                 if (toFeed) {
                     try {
@@ -1177,7 +1148,6 @@
                 // Show results
                 let message = `📤 Publish Complete!\n\n`;
                 if (results.discord) message += results.discord + '\n';
-                if (results.web) message += results.web + '\n';
                 if (results.feed) message += results.feed + '\n';
                 
                 alert(message);
@@ -1361,8 +1331,8 @@
                         }
                         
                         for (const image of uniqueImages) {
-                            // Use Wix URL if available, otherwise fall back to Discord CDN URL
-                            const imageUrl = image.wixUrl || image.originalUrl;
+                            // The Space URL once uploaded, otherwise the Discord attachment URL
+                            const imageUrl = image.cdnUrl || image.originalUrl;
                             sections.push(`<div class="patch-image"><img src="${imageUrl}" alt="Patch note image" style="max-width: 100%; height: auto;" /></div>`);
                         }
                     }

@@ -91,7 +91,7 @@
     button.secondary { background: #5a6570; }
     button.danger { background: #a53c3c; }
     button:disabled { opacity: 0.45; cursor: not-allowed; }
-    button.wix-btn { background: #0d5c4b; }
+    button.upload-btn { background: #0d5c4b; }
     .paste-zone {
       border: 2px dashed #2d6a6a;
       border-radius: 10px;
@@ -152,7 +152,7 @@
       border-radius: 4px;
       letter-spacing: 0.03em;
     }
-    .badge.wix { background: #d4edda; color: #155724; }
+    .badge.cdn { background: #d4edda; color: #155724; }
     .badge.local { background: #fff3cd; color: #856404; }
     .card-thumb {
       aspect-ratio: 16/10;
@@ -242,7 +242,7 @@
 <body>
   <div class="wrap">
     <h1>Community alpha screenshot manager</h1>
-    <p class="sub">Paste captures here (same as before). Review in the gallery, add optional title / note / tags for search, then bulk-upload only the keepers to Wix. Data lives in <code>data/cat-screenshots/&lt;session&gt;/</code>.</p>
+    <p class="sub">Paste captures here (same as before). Review in the gallery, add optional title / note / tags for search, then bulk-upload only the keepers to the Space (public, under <code>web-assets/images/cat-screenshots/&lt;session&gt;/</code>). Data lives in <code>data/cat-screenshots/&lt;session&gt;/</code>.</p>
 
     <div class="toolbar">
       <label>Session
@@ -254,32 +254,32 @@
       <label>Show
         <select id="filter">
           <option value="all">All</option>
-          <option value="local">Not on Wix</option>
-          <option value="wix">On Wix</option>
+          <option value="local">Not uploaded</option>
+          <option value="cdn">Uploaded</option>
         </select>
       </label>
       <label class="search-field">Search
         <input type="text" id="search" placeholder="filename, title, note, tags…" autocomplete="off">
       </label>
       <label class="check">
-        <input type="checkbox" id="uploadWixPaste">
-        Upload to Wix on paste
+        <input type="checkbox" id="uploadPaste">
+        Upload to the Space on paste
       </label>
       <button type="button" class="secondary" id="btnReload">Reload</button>
     </div>
 
     <div class="stats" id="stats">
       <span><strong>0</strong> total</span>
-      <span><strong>0</strong> on Wix</span>
+      <span><strong>0</strong> uploaded</span>
       <span><strong>0</strong> local only</span>
     </div>
 
     <div class="bulk-bar">
       <span id="selCount">0 selected</span>
       <button type="button" class="secondary" id="btnSelVisible">Select visible</button>
-      <button type="button" class="secondary" id="btnSelLocal">Select visible (not on Wix)</button>
+      <button type="button" class="secondary" id="btnSelLocal">Select visible (not uploaded)</button>
       <button type="button" class="secondary" id="btnClearSel">Clear selection</button>
-      <button type="button" class="wix-btn" id="btnBulkWix" disabled>Upload selected to Wix</button>
+      <button type="button" class="upload-btn" id="btnBulkUpload" disabled>Upload selected to the Space</button>
     </div>
 
     <div class="paste-zone" id="zone" tabindex="0">
@@ -311,13 +311,13 @@
         <small>Local URL</small>
         <code class="url" id="modalLocalUrl"></code>
       </div>
-      <div id="modalWixBlock" style="display:none;">
-        <small>Wix URL</small>
-        <code class="url" id="modalWixUrl"></code>
+      <div id="modalCdnBlock" style="display:none;">
+        <small>Space URL</small>
+        <code class="url" id="modalCdnUrl"></code>
       </div>
       <div class="modal-actions">
         <button type="button" id="btnSaveMeta">Save metadata</button>
-        <button type="button" class="wix-btn" id="btnModalWix">Upload this to Wix</button>
+        <button type="button" class="upload-btn" id="btnModalUpload">Upload this to the Space</button>
         <button type="button" class="danger" id="btnDelete">Delete file</button>
         <button type="button" class="secondary" id="btnCloseModal">Close</button>
       </div>
@@ -329,20 +329,20 @@
     const prefixEl = document.getElementById('prefix');
     const filterEl = document.getElementById('filter');
     const searchEl = document.getElementById('search');
-    const uploadWixPasteEl = document.getElementById('uploadWixPaste');
+    const uploadPasteEl = document.getElementById('uploadPaste');
     const zone = document.getElementById('zone');
     const statusEl = document.getElementById('status');
     const galleryEl = document.getElementById('gallery');
     const emptyHint = document.getElementById('emptyHint');
     const statsEl = document.getElementById('stats');
     const selCountEl = document.getElementById('selCount');
-    const btnBulkWix = document.getElementById('btnBulkWix');
+    const btnBulkUpload = document.getElementById('btnBulkUpload');
 
     const modal = document.getElementById('modal');
     const modalContext = { seq: null, sessionId: null };
 
     let entries = [];
-    let stats = { total: 0, onWix: 0, localOnly: 0 };
+    let stats = { total: 0, uploaded: 0, localOnly: 0 };
     const selected = new Set();
 
     function setStatus(msg, kind) {
@@ -386,8 +386,8 @@
 
     function passesFilter(entry) {
       const f = filterEl.value;
-      if (f === 'local') return !entry.wixUrl;
-      if (f === 'wix') return Boolean(entry.wixUrl);
+      if (f === 'local') return !entry.cdnUrl;
+      if (f === 'cdn') return Boolean(entry.cdnUrl);
       return true;
     }
 
@@ -399,7 +399,7 @@
     function updateStatsDisplay() {
       statsEl.innerHTML =
         '<span><strong>' + stats.total + '</strong> total</span>' +
-        '<span><strong>' + stats.onWix + '</strong> on Wix</span>' +
+        '<span><strong>' + stats.uploaded + '</strong> uploaded</span>' +
         '<span><strong>' + stats.localOnly + '</strong> local only</span>';
     }
 
@@ -409,9 +409,9 @@
       selCountEl.textContent = selected.size + ' selected' + (vis.length ? ' (' + selInVis + ' in view)' : '');
       const hasLocalSelected = [...selected].some((seq) => {
         const e = findEntry(seq);
-        return e && !e.wixUrl;
+        return e && !e.cdnUrl;
       });
-      btnBulkWix.disabled = !hasLocalSelected || !stats.total;
+      btnBulkUpload.disabled = !hasLocalSelected || !stats.total;
     }
 
     function renderGallery() {
@@ -438,8 +438,8 @@
           syncSelectionUi();
         });
         const badge = document.createElement('span');
-        badge.className = 'badge ' + (e.wixUrl ? 'wix' : 'local');
-        badge.textContent = e.wixUrl ? 'Wix' : 'Local';
+        badge.className = 'badge ' + (e.cdnUrl ? 'cdn' : 'local');
+        badge.textContent = e.cdnUrl ? 'Space' : 'Local';
         head.appendChild(cb);
         head.appendChild(badge);
 
@@ -485,8 +485,8 @@
         entries = data.entries || [];
         stats = data.stats || {
           total: entries.length,
-          onWix: entries.filter((x) => x.wixUrl).length,
-          localOnly: entries.filter((x) => !x.wixUrl).length
+          uploaded: entries.filter((x) => x.cdnUrl).length,
+          localOnly: entries.filter((x) => !x.cdnUrl).length
         };
         updateStatsDisplay();
         renderGallery();
@@ -518,7 +518,7 @@
             prefix: prefixEl.value,
             imageBase64: dataUrl,
             mimeType: file.type,
-            uploadWix: uploadWixPasteEl.checked
+            upload: uploadPasteEl.checked
           })
         });
         const data = await r.json().catch(() => ({}));
@@ -527,8 +527,8 @@
           return;
         }
         let msg = 'Saved ' + data.filename;
-        if (data.wix && data.wix.success) msg += ' (Wix)';
-        else if (data.wixSkipped) msg += ' (' + data.wixSkipped + ')';
+        if (data.upload && data.upload.success) msg += ' (uploaded)';
+        else if (data.uploadSkipped) msg += ' (' + data.uploadSkipped + ')';
         setStatus(msg, 'ok');
         await loadState();
       } catch (e) {
@@ -567,7 +567,7 @@
     });
     document.getElementById('btnSelLocal').addEventListener('click', () => {
       for (const e of visibleEntries()) {
-        if (!e.wixUrl) selected.add(e.seq);
+        if (!e.cdnUrl) selected.add(e.seq);
       }
       renderGallery();
     });
@@ -576,21 +576,21 @@
       renderGallery();
     });
 
-    btnBulkWix.addEventListener('click', async () => {
+    btnBulkUpload.addEventListener('click', async () => {
       const s = session();
       const seqs = [...selected].filter((seq) => {
         const e = findEntry(seq);
-        return e && !e.wixUrl;
+        return e && !e.cdnUrl;
       });
       if (!seqs.length) {
         setStatus('No local-only shots selected.', 'err');
         return;
       }
-      if (!confirm('Upload ' + seqs.length + ' image(s) to Wix (folder cat-tests/' + s + ')?')) return;
+      if (!confirm('Upload ' + seqs.length + ' image(s) to the Space (cat-screenshots/' + s + ')?')) return;
       setStatus('Uploading…', 'busy');
-      btnBulkWix.disabled = true;
+      btnBulkUpload.disabled = true;
       try {
-        const r = await fetch('/api/cat-screenshots/' + encodeURIComponent(s) + '/bulk-upload-wix', {
+        const r = await fetch('/api/cat-screenshots/' + encodeURIComponent(s) + '/bulk-upload', {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
@@ -601,7 +601,7 @@
           setStatus(data.error || 'Bulk upload failed', 'err');
           return;
         }
-        setStatus('Uploaded ' + data.uploaded + ' / ' + data.total + ' to Wix.', 'ok');
+        setStatus('Uploaded ' + data.uploaded + ' / ' + data.total + ' to the Space.', 'ok');
         selected.clear();
         await loadState();
       } catch (e) {
@@ -615,7 +615,7 @@
       modalContext.seq = seq;
       modalContext.sessionId = session();
       document.getElementById('modalSessionHint').textContent =
-        'Folder: ' + modalContext.sessionId + ' — Save / Wix / Delete always target this folder (not the Session box if you change it).';
+        'Folder: ' + modalContext.sessionId + ' — Save / Upload / Delete always target this folder (not the Session box if you change it).';
       document.getElementById('modalTitle').textContent = e.filename;
       const imgPath = imageUrlSession(modalContext.sessionId, e);
       document.getElementById('modalImg').src = imgPath;
@@ -623,14 +623,14 @@
       document.getElementById('metaNote').value = e.note || '';
       document.getElementById('metaTags').value = (e.tags || []).join(', ');
       document.getElementById('modalLocalUrl').textContent = window.location.origin + imgPath;
-      const wixBlock = document.getElementById('modalWixBlock');
-      if (e.wixUrl) {
-        wixBlock.style.display = 'block';
-        document.getElementById('modalWixUrl').textContent = e.wixUrl;
-        document.getElementById('btnModalWix').style.display = 'none';
+      const cdnBlock = document.getElementById('modalCdnBlock');
+      if (e.cdnUrl) {
+        cdnBlock.style.display = 'block';
+        document.getElementById('modalCdnUrl').textContent = e.cdnUrl;
+        document.getElementById('btnModalUpload').style.display = 'none';
       } else {
-        wixBlock.style.display = 'none';
-        document.getElementById('btnModalWix').style.display = 'inline-block';
+        cdnBlock.style.display = 'none';
+        document.getElementById('btnModalUpload').style.display = 'inline-block';
       }
       modal.classList.add('open');
     }
@@ -684,13 +684,13 @@
       }
     });
 
-    document.getElementById('btnModalWix').addEventListener('click', async () => {
+    document.getElementById('btnModalUpload').addEventListener('click', async () => {
       const seq = modalContext.seq;
       const s = modalContext.sessionId;
       if (seq == null || !s) return;
       setStatus('Uploading…', 'busy');
       try {
-        const r = await fetch('/api/cat-screenshots/' + encodeURIComponent(s) + '/bulk-upload-wix', {
+        const r = await fetch('/api/cat-screenshots/' + encodeURIComponent(s) + '/bulk-upload', {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
@@ -701,7 +701,7 @@
           setStatus(data.error || 'Upload failed', 'err');
           return;
         }
-        setStatus('On Wix.', 'ok');
+        setStatus('Uploaded.', 'ok');
         await loadState();
         if (session() === s) {
           openModal(seq);

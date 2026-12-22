@@ -1,6 +1,7 @@
 const monitor = require('../lib/monitor');
 const draftManager = require('../lib/patchNotesDraft');
-const WixMediaUploader = require('../lib/wixMediaUploader');
+const spaceUploader = require('../lib/spaceUploader');
+const { imagesInNoteOrder } = require('../lib/patchNotesFormatter');
 const { formatPatchNotes } = require('../lib/patchNotesAiFormatter');
 const { parseFormattedToCategories } = require('../lib/patchNotesMerge');
 const fs = require('fs');
@@ -129,24 +130,6 @@ module.exports = {
       if (withImages && imagesToDownload.length > 0) {
         await message.channel.send(`📸 Downloading ${imagesToDownload.length} image(s)...`);
         downloadedImages = await downloadImages(imagesToDownload, version);
-        
-        // Upload to Wix if API keys are configured
-        if (process.env.WIX_API_KEY && process.env.WIX_SITE_ID) {
-          await message.channel.send(`☁️ Uploading images to Wix Media Manager...`);
-          const wixResults = await uploadImagesToWix(downloadedImages, version);
-          
-          // Update downloaded images with Wix URLs
-          for (let i = 0; i < downloadedImages.length; i++) {
-            if (wixResults[i] && wixResults[i].success) {
-              downloadedImages[i].wixUrl = wixResults[i].wixUrl;
-              downloadedImages[i].wixFileId = wixResults[i].wixFileId;
-              downloadedImages[i].uploadedToWix = new Date().toISOString();
-            }
-          }
-          
-          const successCount = wixResults.filter(r => r.success).length;
-          await message.channel.send(`✅ Uploaded ${successCount}/${downloadedImages.length} image(s) to Wix`);
-        }
       }
       
       // Format using AI (don't send image URLs to AI, just note content)
@@ -195,7 +178,22 @@ module.exports = {
         withImages: withImages,
         batchMeta: formatted.batchMeta || null
       };
-      
+
+      // Upload screenshots to the Space once the notes are placed, so their numbers follow note order.
+      // Without the upload configured, the draft keeps the Discord URLs (which expire within days).
+      if (downloadedImages.length > 0) {
+        const upload = await spaceUploader.status();
+        if (upload.ok) {
+          await message.channel.send(`☁️ Uploading ${downloadedImages.length} image(s) to the Space...`);
+          const { uploaded, failed } = await uploadImagesToSpace(draft, existingDraft);
+          await message.channel.send(failed
+            ? `⚠️ Uploaded ${uploaded}/${downloadedImages.length} image(s) to the Space; ${failed} kept their Discord URL (check the bot log)`
+            : `✅ Uploaded ${uploaded}/${downloadedImages.length} image(s) to the Space`);
+        } else {
+          await message.channel.send(`⚠️ Screenshots not uploaded (${upload.reason}); the draft uses Discord URLs, which expire within days.`);
+        }
+      }
+
       draftManager.saveDraft(version, draft);
       
       // Get dashboard URL from config or env
@@ -621,41 +619,58 @@ function createRawToFormattedMapping(rawNotes, categories) {
 }
 
 /**
- * Upload images to Wix Media Manager
+ * Upload the draft's screenshots to the Space as patch-notes/<version>/<nn> (see lib/spaceUploader.js)
+ * and set each image's cdnUrl, which the feed body uses in place of the Discord URL.
+ *
+ * Numbers follow note order. A screenshot already uploaded for this version (same Discord attachment
+ * in the previous draft) keeps its number and isn't uploaded again, and a new one takes the next
+ * unused number (past any already on the Space), so a re-run never puts a different picture behind a
+ * URL that's already cached.
+ * Options: { dry } numbers and converts without uploading.
  */
-async function uploadImagesToWix(downloadedImages, version) {
-  const results = [];
-  
-  try {
-    const uploader = new WixMediaUploader(
-      process.env.WIX_API_KEY,
-      process.env.WIX_SITE_ID
-    );
-    
-    for (const image of downloadedImages) {
-      try {
-        const fullPath = path.join(__dirname, '..', 'data', image.localPath);
-        const result = await uploader.uploadImage(fullPath, `patch-notes/${version}`);
-        results.push(result);
-        
-        // Small delay to avoid rate limiting
-        await new Promise(resolve => setTimeout(resolve, 800));
-        
-      } catch (error) {
-        console.error(`Failed to upload ${image.filename}:`, error);
-        results.push({
-          success: false,
-          error: error.message,
-          originalPath: image.localPath
-        });
-      }
-    }
-    
-  } catch (error) {
-    console.error('Wix uploader initialization failed:', error);
-    return downloadedImages.map(() => ({ success: false, error: 'Wix uploader not initialized' }));
+async function uploadImagesToSpace(draft, previousDraft, { dry = false } = {}) {
+  const previous = new Map();
+  let next = 1;
+  for (const image of (previousDraft && previousDraft.downloadedImages) || []) {
+    if (!image.cdnUrl || !image.cdnNumber) continue;
+    if (image.attachmentId) previous.set(String(image.attachmentId), image);
+    next = Math.max(next, parseInt(image.cdnNumber, 10) + 1);
   }
-  
-  return results;
+  // A draft that lost its images (say, a re-run without -withimages) doesn't know what's up there.
+  if (!dry) {
+    try {
+      next = Math.max(next, (await spaceUploader.highestPatchNumber(draft.version)) + 1);
+    } catch (error) {
+      console.error(`Could not list patch-notes/${draft.version}/ on the Space:`, error.message);
+      return { uploaded: 0, failed: draft.downloadedImages.length };
+    }
+  }
+
+  let uploaded = 0;
+  let failed = 0;
+  for (const image of imagesInNoteOrder(draft)) {
+    const before = image.attachmentId && previous.get(String(image.attachmentId));
+    if (before) {
+      image.cdnUrl = before.cdnUrl;
+      image.cdnNumber = before.cdnNumber;
+      image.uploadedToCdn = before.uploadedToCdn;
+      uploaded++;
+      continue;
+    }
+    const fullPath = path.join(__dirname, '..', 'data', image.localPath);
+    const result = await spaceUploader.uploadPatchScreenshot(fullPath, draft.version, next, { dry });
+    if (result.success) {
+      next++;
+      image.cdnUrl = result.url;
+      image.cdnNumber = result.number;
+      image.uploadedToCdn = new Date().toISOString();
+      uploaded++;
+    } else {
+      failed++;
+    }
+  }
+  return { uploaded, failed };
 }
+
+module.exports.uploadImagesToSpace = uploadImagesToSpace;
 

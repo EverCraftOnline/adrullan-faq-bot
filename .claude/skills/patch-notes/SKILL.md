@@ -18,13 +18,13 @@ formatting, batching and the env vars.
    `!patchnotes -withimages`. It collects every message after the version post, formats them with
    Claude (`lib/patchNotesAiFormatter.js`, batched past 150 notes, rules from
    `PATCH_NOTES_FORMATTING_GUIDE.md`), downloads screenshots to `data/patch-notes-images/<ver>/`,
-   uploads them to Wix Media when `WIX_API_KEY`/`WIX_SITE_ID` are set, and saves
+   uploads each to the Space as `web-assets/images/patch-notes/<ver>/<nn>.png|.jpg` plus
+   `<nn>.webp` and `<nn>-640.webp` (`lib/spaceUploader.js`, numbered in note order), and saves
    `data/patch-notes-drafts/draft-<ver>.json`. Re-running replaces the draft and loses manual edits, so
    warn the user before re-running on an edited draft.
 3. **Edit.** `http://localhost:3000/dashboard/patchnotes/<ver>` (port `HEALTH_CHECK_PORT`).
-4. **Publish.** In the dialog: Discord (posts the notes), **Sync Patch-Notes Feed** (the one players
-   see), and Wix CMS, which is checked by default but feeds the retired Wix site, so uncheck it. The
-   feed option runs `lib/syncPatchFeed.js`, which upserts the version at the top of
+4. **Publish.** In the dialog: Discord (posts the notes) and **Sync Patch-Notes Feed** (the one
+   players see). The feed option runs `lib/syncPatchFeed.js`, which upserts the version at the top of
    `..\aoa-web\data\patch-notes\patch-notes-feed.json` and refuses any other target path.
 5. **Go live.** In aoa-web: `npm run feed -- data/patch-notes/patch-notes-feed.json` (dry-run first
    with `--dry`). That's aoa-web's `patch-notes` skill; nothing here deploys the feed. The patcher,
@@ -40,11 +40,20 @@ patcher and the website parse, so keep any formatter change inside them.
 
 ## Gotchas
 
-- A screenshot whose Wix upload failed keeps its Discord attachment URL, which expires within days.
-  Check the draft's images have `wixUrl` before publishing; `scripts/replaceDiscordUrlsWithWix.js` and
-  `scripts/uploadExistingImagesToWix.js` repair older ones.
+- **Screenshot upload.** Settings come from `..\aoa-web\scripts\cdn.config.json`, credentials from
+  the AWS CLI profile `adrullan` (aoa-web's `scripts/cdn-setup.ps1`); nothing goes in `.env`. Without
+  them, or when an upload fails, the bot says so in Discord and the image keeps its Discord attachment
+  URL, which expires within days: check every image in the draft has `cdnUrl` before publishing, and
+  re-run after fixing the setup. `node scripts/testSpaceUpload.js` checks the setup with a throwaway
+  upload to `patch-notes/0.0.0-test/` and deletes it.
+- **Screenshot numbers are permanent.** The files are cached for a year, so a number never gets a
+  different picture. A re-run keeps the numbers of screenshots already uploaded for that version
+  (matched by Discord attachment) and numbers new ones after the highest. Don't delete a draft and
+  re-run on a version whose screenshots are already up: the numbering would start again at 01.
+  The layout is aoa-web's `docs/patch-notes.md`, "Screenshots"; the website builds the WebP names
+  from the `.png`/`.jpg` URL, so all three files must exist.
 - The feed path is relative to this repo, so the checkout layout matters
   (`E:\EverCraft Online\adrullan-faq-bot` next to `E:\EverCraft Online\aoa-web`). eco-web is retired;
   nothing here reads or writes it.
 - A running bot keeps the old code until it's restarted (`pm2 restart` or stop/`npm start`).
-- Interim setup: patch notes move to the database later, and screenshots move off Wix to the Space.
+- Interim setup: patch notes move to the database later.

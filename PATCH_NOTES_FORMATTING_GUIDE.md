@@ -2,7 +2,7 @@
 
 ## Overview
 
-This guide teaches how to convert raw Discord chat patch notes into the cleaned, formatted version used in Wix. Follow these rules consistently to maintain professional, readable patch notes.
+This guide teaches how to convert raw Discord chat patch notes into the cleaned, formatted version used in the patch-notes feed. Follow these rules consistently to maintain professional, readable patch notes.
 
 ---
 

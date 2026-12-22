@@ -1,6 +1,7 @@
 # Patch Notes Module
 
-This module automatically formats Discord patch notes and saves drafts for dashboard review, plus provides HTML versions for Wix CMS import.
+This module automatically formats Discord patch notes and saves drafts for dashboard review, uploads the screenshots to the DigitalOcean Space, and writes the
+patch-notes feed that the patcher, game client and website read.
 
 ## Features
 
@@ -10,7 +11,8 @@ This module automatically formats Discord patch notes and saves drafts for dashb
 - **Auto-batches large patches** (150+ notes by default) to avoid output truncation
 - Saves draft JSON for dashboard editing and publishing
 - Posts formatted notes back to Discord on publish (handles message limits)
-- Saves HTML version for Wix CMS import
+- Uploads screenshots to the Space (`!patchnotes -withimages`), see [Screenshots](#screenshots)
+- Writes the version into aoa-web's patch-notes feed file on publish
 
 ## Usage
 
@@ -89,9 +91,48 @@ The module uses AI (Claude) to format according to the Patch Notes Formatting Gu
   Spelling variants (UI/Chat, Bugs, Classes) map to their standard heading; any other heading the AI
   invents (VFX, Gathering, Quests...) is folded into Systems, and the bot says so in Discord.
 - Alphabetical ordering for Class section
-- Proper HTML div structure for Wix
+- The feed's HTML div structure (`patch-header2`, `patch-note`, `patch-image`, `spacer-N`)
 
 The AI reads the formatting guide (`PATCH_NOTES_FORMATTING_GUIDE.md` in this repo, falling back to a short built-in copy) and applies all formatting rules automatically.
+
+## Screenshots
+
+`!patchnotes -withimages` downloads each screenshot to `data/patch-notes-images/<version>/`, then, once
+the notes are formatted, uploads it to the Space `adrullanonline` under
+`web-assets/images/patch-notes/<version>/` as the three files aoa-web's
+[docs/patch-notes.md](https://github.com/EverCraftOnline/aoa-web/blob/main/docs/patch-notes.md)
+("Screenshots") defines:
+
+| File | What |
+| --- | --- |
+| `<nn>.png` or `<nn>.jpg` | The original, unchanged (a GIF or WebP becomes PNG). The feed's `<img src>` points here. |
+| `<nn>.webp` | 1920 wide at most, quality 82, for the website |
+| `<nn>-640.webp` | 640 wide at most, quality 80, for the website |
+
+`nn` is two digits, in the order the notes show the screenshots. All three are public-read with
+`Cache-Control: public, max-age=31536000`, so a URL never gets a different picture: re-running
+`!patchnotes` keeps the number of every screenshot already uploaded for that version (matched by its
+Discord attachment) and gives new ones the next free number. The draft stores each image's URL as
+`cdnUrl` (with `cdnNumber`).
+
+`lib/spaceUploader.js` does the upload with `aws s3 cp`, like aoa-web's `scripts/cdn-upload.mjs`.
+Its settings (bucket, endpoint, prefix, public base, AWS CLI profile) come from
+`..\aoa-web\scripts\cdn.config.json` (`CDN_CONFIG_PATH` overrides the path), and its credentials
+are that AWS CLI profile (`adrullan`, set up by aoa-web's `scripts/cdn-setup.ps1`). No key lives in
+this repo or in `.env`.
+
+If the config file or the profile is missing, the bot says so in Discord and the draft keeps the
+Discord attachment URLs, which expire within days: fix the setup and re-run before publishing.
+
+Check the setup with a throwaway upload (it uploads a sample to `patch-notes/0.0.0-test/`, checks
+the three public URLs, then deletes the folder):
+
+```bash
+node scripts/testSpaceUpload.js            # add --dry to only convert and list the keys
+```
+
+The dashboard's CAT screenshot manager (`/dashboard/cat-screenshots`) uploads the shots you pick,
+unchanged, to `web-assets/images/cat-screenshots/<session>/`, public like everything on the Space.
 
 ## Message Limits
 
@@ -104,21 +145,21 @@ Discord has a 2000 character limit per message. The module automatically splits 
 - `lib/patchNotesMerge.js` - Batch merge, category ordering, deterministic HTML
 - `lib/patchNotesDraft.js` - Draft save/load/update
 - `lib/patchNotesFormatter.js` - HTML with images for publish
+- `lib/spaceUploader.js` - Screenshot upload to the Space
 - `data/patch-notes-drafts/draft-{version}.json` - Draft files
 - `public/patchnotes-editor.html` - Dashboard editor
 
 ## Integration
 
-The module is integrated into `bot.js`. Use `!patchnotes` in Discord, review in the dashboard, then publish to Discord, Wix and the feed file from there.
+The module is integrated into `bot.js`. Use `!patchnotes` in Discord, review in the dashboard, then publish to Discord and the feed file from there.
 
 ## After publishing: the feed
 
-The patcher and the game client's main menu read the patch-notes feed, not Discord or Wix.
+The patcher and the game client's main menu read the patch-notes feed, not Discord.
 
 1. In the dashboard's Publish dialog, check **Sync Patch-Notes Feed**. `lib/syncPatchFeed.js` adds or
    replaces the version in `..\aoa-web\data\patch-notes\patch-notes-feed.json`, so the aoa-web
-   checkout must sit next to this repo. The **Wix CMS** option feeds the retired Wix site, so leave it
-   unchecked.
+   checkout must sit next to this repo.
 2. Push that file live from the aoa-web repo:
    `npm run feed -- data/patch-notes/patch-notes-feed.json` (add `--dry` to check it first).
    It uploads to the DigitalOcean Space, and `https://www.adrullan.online/public/patch-notes-feed.json`
